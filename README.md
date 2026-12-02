@@ -7,6 +7,8 @@ markdown-aware chunking, hybrid retrieval (BM25 + embeddings fused with Reciproc
 answers from Claude that cite the exact passages they rely on, and an eval harness that tells you whether
 a retrieval change actually helped.
 
+Illustrative `ask` output (the exact wording comes from the model):
+
 ```
 $ grounded ask "Can I get my money back on an annual plan?"
 
