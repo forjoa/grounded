@@ -1,0 +1,32 @@
+{
+  "name": "grounded",
+  "version": "1.0.0",
+  "description": "Cited answers over your docs: hybrid retrieval (BM25 + embeddings, RRF), Claude citations and a retrieval eval harness",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "scripts": {
+    "grounded": "tsx src/cli.ts",
+    "index": "tsx src/cli.ts index docs",
+    "eval": "tsx src/cli.ts eval evals/golden.jsonl",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "bin": {
+    "grounded": "src/cli.ts"
+  }
+}

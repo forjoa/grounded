@@ -1,0 +1,25 @@
+{"question": "How long do I have to get my money back on a yearly subscription?", "relevant": ["billing.md#Refunds"]}
+{"question": "Can I get a refund on a monthly plan?", "relevant": ["billing.md#Refunds"]}
+{"question": "What happens to my notebooks if I go back to the free plan?", "relevant": ["billing.md#Downgrading"]}
+{"question": "How much does Pro cost?", "relevant": ["billing.md#Plans"]}
+{"question": "Can we pay by wire transfer?", "relevant": ["billing.md#Payment methods"]}
+{"question": "How do I put my company's VAT number on invoices?", "relevant": ["billing.md#Invoices"]}
+{"question": "I lost my phone and my backup codes, how do I get back in?", "relevant": ["account.md#Two-factor"]}
+{"question": "What happens to my notes when I close my account?", "relevant": ["account.md#Deleting"]}
+{"question": "The confirmation email link doesn't work anymore", "relevant": ["account.md#Creating"]}
+{"question": "Two people edited the same paragraph offline, which version wins?", "relevant": ["sync.md#Conflicts"]}
+{"question": "sync keeps spinning forever", "relevant": ["sync.md#Sync is stuck"]}
+{"question": "Can I use the app on a plane without internet?", "relevant": ["sync.md#Working offline"]}
+{"question": "Do simultaneous edits overwrite each other?", "relevant": ["sync.md#How sync works", "sync.md#Conflicts"]}
+{"question": "How do I stop a public link from working?", "relevant": ["sharing.md#Sharing a single note"]}
+{"question": "Who is allowed to delete a workspace?", "relevant": ["sharing.md#Workspaces"]}
+{"question": "Do external collaborators count as paid seats?", "relevant": ["sharing.md#Guests"]}
+{"question": "Does Nimbus support Okta login?", "relevant": ["sharing.md#Single sign-on"]}
+{"question": "Can you recover my end-to-end encrypted notebook if I forget the passphrase?", "relevant": ["privacy.md#Encryption"]}
+{"question": "Where are European customers' data hosted?", "relevant": ["privacy.md#Where data"]}
+{"question": "How long is the export download link valid?", "relevant": ["privacy.md#Exporting"]}
+{"question": "Is my content used to train the AI?", "relevant": ["privacy.md#AI features"]}
+{"question": "What is the biggest file I can attach on the free plan?", "relevant": ["troubleshooting.md#Attachments"]}
+{"question": "How do I recover a note I trashed last week?", "relevant": ["troubleshooting.md#deleted a note"]}
+{"question": "I'm locked out after typing my password wrong several times", "relevant": ["troubleshooting.md#Login"]}
+{"question": "editor becomes laggy with huge documents", "relevant": ["troubleshooting.md#slow"]}
