@@ -4,15 +4,18 @@ import { parseArgs } from "node:util";
 import { answer, claudeCreate } from "./answer.js";
 import { defaultEmbedder } from "./embed.js";
 import { evaluate, type GoldenItem } from "./evaluate.js";
-import { loadCorpus, Retriever, type Mode, type SerializedIndex } from "./retrieve.js";
+import { expandQuery, searchExpanded } from "./expand.js";
+import { loadCorpus, Retriever, type Hit, type Mode, type SerializedIndex } from "./retrieve.js";
 
 const HELP = `grounded — cited answers over your markdown docs
 
 Usage:
   grounded index <docs-dir> [--out index.json]
   grounded search "<query>" [--index index.json] [--k 5] [--mode hybrid|bm25|dense]
-  grounded ask "<question>" [--index index.json] [--k 5]
-  grounded eval <golden.jsonl> [--index index.json] [--k 5]
+  grounded ask "<question>" [--index index.json] [--k 5] [--expand]
+  grounded eval <golden.jsonl> [--index index.json] [--k 5] [--expand]
+
+--expand rewrites the question into doc-style queries with Claude before retrieving.
 
 Embeddings: Voyage AI when VOYAGE_API_KEY is set, otherwise an offline hashing embedder.
 Answers use Claude (ANTHROPIC_API_KEY).`;
@@ -31,6 +34,7 @@ async function main() {
       k: { type: "string", default: "5" },
       mode: { type: "string", default: "hybrid" },
       help: { type: "boolean", short: "h" },
+      expand: { type: "boolean", default: false },
     },
   });
   const [command, arg] = positionals;
@@ -55,8 +59,16 @@ async function main() {
     }
     case "ask": {
       const retriever = await openIndex(values.index!);
-      const hits = await retriever.search(arg, k);
-      const result = await answer(arg, hits, claudeCreate());
+      const create = claudeCreate();
+      let hits;
+      if (values.expand) {
+        const queries = await expandQuery(arg, create);
+        console.log(`queries: ${queries.map((q) => `"${q}"`).join(", ")}`);
+        hits = await searchExpanded(retriever, queries, k);
+      } else {
+        hits = await retriever.search(arg, k);
+      }
+      const result = await answer(arg, hits, create);
       console.log(`\n${result.text}\n`);
       for (const c of result.citations) console.log(`[${c.n}] ${c.source} — ${c.title}\n    “${c.quote}”`);
       console.log(`\n(${result.usage.input} input / ${result.usage.output} output tokens)`);
@@ -70,9 +82,16 @@ async function main() {
         .map((l) => JSON.parse(l) as GoldenItem);
       console.log(`${golden.length} questions, k=${k}\n`);
       console.log("mode     hit@k    MRR");
-      for (const mode of ["bm25", "dense", "hybrid"] as const) {
-        const m = await evaluate(retriever, golden, mode, k);
-        console.log(`${mode.padEnd(8)} ${(m.recall * 100).toFixed(1).padStart(5)}%  ${m.mrr.toFixed(3)}`);
+      const runs: [string, (q: string, k: number) => Promise<Hit[]>][] = (["bm25", "dense", "hybrid"] as const).map(
+        (mode) => [mode, (q, n) => retriever.search(q, n, mode)],
+      );
+      if (values.expand) {
+        const create = claudeCreate();
+        runs.push(["expand", async (q, n) => searchExpanded(retriever, await expandQuery(q, create), n)]);
+      }
+      for (const [label, search] of runs) {
+        const m = await evaluate(search, golden, label, k);
+        console.log(`${label.padEnd(8)} ${(m.recall * 100).toFixed(1).padStart(5)}%  ${m.mrr.toFixed(3)}`);
         if (m.misses.length) console.log(`         misses: ${m.misses.map((q) => `"${q}"`).join(", ")}`);
       }
       break;

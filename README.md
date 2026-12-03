@@ -70,6 +70,14 @@ The misses are the interesting part: *yearly ↔ annual*, *on a plane without in
 exactly what semantic embeddings are for. That is the point of keeping the eval in the repo: switch the embedder
 (`VOYAGE_API_KEY=… npm run index`) and the same command shows whether the change pays for itself.
 
+### Query expansion (`--expand`)
+
+For vocabulary gaps there is also an LLM option: `--expand` asks Claude (structured outputs, so the reply is always
+valid JSON) for three doc-style rewrites of the question, retrieves for each and fuses the rankings with RRF, keeping
+the original question in the mix. Any failure (refusal, bad JSON) falls back to the original query.
+`npm run eval -- --k 3 --expand` adds an `expand` row next to the offline modes, so its gain can be measured
+against its cost (one small extra model call per question) — it needs `ANTHROPIC_API_KEY`, so CI does not run it.
+
 ## Usage
 
 ```bash
@@ -83,8 +91,8 @@ ANTHROPIC_API_KEY=… npx tsx src/cli.ts ask "Who can delete a workspace?"
 | --- | --- |
 | `index <dir>` | Chunk every `.md`/`.txt` file and build the BM25 + vector index (`index.json`) |
 | `search "<q>"` | Show the top chunks for `--mode bm25 \| dense \| hybrid` |
-| `ask "<q>"` | Retrieve, then answer with citations (Claude, `claude-opus-5-5` by default; override with `GROUNDED_MODEL`) |
-| `eval <golden.jsonl>` | hit@k and MRR for all three modes, plus the questions each one missed |
+| `ask "<q>" [--expand]` | Retrieve (optionally with query expansion), then answer with citations (Claude, `claude-opus-5-5` by default; override with `GROUNDED_MODEL`) |
+| `eval <golden.jsonl> [--expand]` | hit@k and MRR for each mode (plus `expand`), and the questions each one missed |
 
 ## Code map
 
@@ -96,6 +104,7 @@ ANTHROPIC_API_KEY=… npx tsx src/cli.ts ask "Who can delete a workspace?"
 | `src/embed.ts` | `Embedder` interface, hashing and Voyage embedders, cosine |
 | `src/retrieve.ts` | `Retriever` (build / save / load / search) and RRF |
 | `src/answer.ts` | Request building with `search_result` blocks, citation rendering |
+| `src/expand.ts` | LLM query expansion with structured outputs, multi-query RRF |
 | `src/evaluate.ts` | hit@k / MRR over a golden set |
 
 Tests (`npm test`) cover each piece, including citation rendering from recorded response shapes, with no network.

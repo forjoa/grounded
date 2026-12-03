@@ -1,4 +1,4 @@
-import type { Mode, Retriever } from "./retrieve.js";
+import type { Hit } from "./retrieve.js";
 
 export interface GoldenItem {
   question: string;
@@ -6,8 +6,10 @@ export interface GoldenItem {
   relevant: string[];
 }
 
+export type SearchFn = (question: string, k: number) => Promise<Hit[]>;
+
 export interface Metrics {
-  mode: Mode;
+  label: string;
   k: number;
   recall: number;
   mrr: number;
@@ -20,12 +22,12 @@ const matches = (source: string, title: string, target: string) => {
 };
 
 /** Hit-rate@k (did any relevant chunk appear in the top k) and MRR over a golden set. */
-export async function evaluate(retriever: Retriever, golden: GoldenItem[], mode: Mode, k = 5): Promise<Metrics> {
+export async function evaluate(search: SearchFn, golden: GoldenItem[], label: string, k = 5): Promise<Metrics> {
   let found = 0;
   let rr = 0;
   const misses: string[] = [];
   for (const item of golden) {
-    const hits = await retriever.search(item.question, k, mode);
+    const hits = await search(item.question, k);
     const rank = hits.findIndex((h) => item.relevant.some((r) => matches(h.chunk.source, h.chunk.title, r)));
     if (rank >= 0) {
       found++;
@@ -34,5 +36,5 @@ export async function evaluate(retriever: Retriever, golden: GoldenItem[], mode:
       misses.push(item.question);
     }
   }
-  return { mode, k, recall: found / golden.length, mrr: rr / golden.length, misses };
+  return { label, k, recall: found / golden.length, mrr: rr / golden.length, misses };
 }
