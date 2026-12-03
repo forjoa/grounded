@@ -1,7 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
-import { join, relative } from "node:path";
 import { BM25, type Scored } from "./bm25.js";
-import { chunkMarkdown, type Chunk } from "./chunk.js";
+import type { Chunk } from "./chunk.js";
 import { cosine, type Embedder } from "./embed.js";
 
 export type Mode = "bm25" | "dense" | "hybrid";
@@ -72,20 +70,4 @@ export class Retriever {
     const ranked = mode === "bm25" ? lexical : mode === "dense" ? dense : rrf([lexical, dense]);
     return ranked.slice(0, k).map(({ index, score }) => ({ chunk: this.chunks[index]!, score }));
   }
-}
-
-export async function loadCorpus(root: string): Promise<Chunk[]> {
-  const files: string[] = [];
-  const walk = async (dir: string) => {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) await walk(path);
-      else if (/\.(md|markdown|txt)$/i.test(entry.name)) files.push(path);
-    }
-  };
-  await walk(root);
-  files.sort();
-  const chunks: Chunk[] = [];
-  for (const file of files) chunks.push(...chunkMarkdown(relative(root, file), await readFile(file, "utf8")));
-  return chunks;
 }

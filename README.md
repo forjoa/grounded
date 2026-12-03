@@ -7,6 +7,15 @@ markdown-aware chunking, hybrid retrieval (BM25 + embeddings fused with Reciproc
 answers from Claude that cite the exact passages they rely on, and an eval harness that tells you whether
 a retrieval change actually helped.
 
+**Live demo:** [grounded-citations.vercel.app](https://grounded-citations.vercel.app): retrieval and the evals run in your browser
+(no backend); paste a free [OpenRouter](https://openrouter.ai/keys) key to get cited answers from free models. The web app
+lives in [`web/`](web) and imports this library directly.
+
+**Two ways to cite:** with Claude, sources go in as `search_result` blocks and citations come back natively
+(`src/answer.ts`). With any other chat model, sources are numbered in the prompt and the `[n]` markers are validated
+against what was retrieved: citations to sources that were never given are dropped and uncited answers are flagged
+(`src/chat-answer.ts`).
+
 Illustrative `ask` output (the exact wording comes from the model):
 
 ```

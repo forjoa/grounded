@@ -5,7 +5,8 @@ import { answer, claudeCreate } from "./answer.js";
 import { defaultEmbedder } from "./embed.js";
 import { evaluate, type GoldenItem } from "./evaluate.js";
 import { expandQuery, searchExpanded } from "./expand.js";
-import { loadCorpus, Retriever, type Hit, type Mode, type SerializedIndex } from "./retrieve.js";
+import { loadCorpus } from "./corpus.js";
+import { Retriever, type Hit, type Mode, type SerializedIndex } from "./retrieve.js";
 
 const HELP = `grounded — cited answers over your markdown docs
 

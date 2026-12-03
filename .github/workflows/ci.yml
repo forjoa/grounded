@@ -21,3 +21,8 @@ jobs:
           npm run index
           npm run eval -- --k 3 | tee eval.txt
           echo '```' >> "$GITHUB_STEP_SUMMARY"; cat eval.txt >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Web demo builds
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
