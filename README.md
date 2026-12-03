@@ -16,6 +16,10 @@ lives in [`web/`](web) and imports this library directly.
 against what was retrieved: citations to sources that were never given are dropped and uncited answers are flagged
 (`src/chat-answer.ts`).
 
+| Ask, with ranked sources | Retrieval evals, live |
+| --- | --- |
+| ![Hybrid retrieval in the browser](assets/ask.png) | ![Hit rate and MRR per retrieval mode](assets/evals.png) |
+
 Illustrative `ask` output (the exact wording comes from the model):
 
 ```
