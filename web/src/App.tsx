@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { answerWithChatModel } from "../../src/chat-answer.ts";
+import { chunkMarkdown } from "../../src/chunk.ts";
+import { HashingEmbedder } from "../../src/embed.ts";
 import { evaluate, type Metrics } from "../../src/evaluate.ts";
-import type { Hit, Mode } from "../../src/retrieve.ts";
+import { Retriever, type Hit, type Mode } from "../../src/retrieve.ts";
 import { tokenize } from "../../src/text.ts";
 import { CHUNKS, DOCS, GOLDEN, getRetriever } from "./corpus.ts";
+import { ACCEPTED, MAX_TOTAL_CHARS, loadDocs, mergeDocs, readFiles, saveDocs, totalChars, uniqueName, type Doc } from "./my-docs.ts";
 
 const EXAMPLES = [
   "How do I get a refund?",
@@ -29,11 +32,31 @@ export function App() {
   const [key, setKey] = useState(() => localStorage.getItem(KEY_STORAGE) ?? "");
   const [answer, setAnswer] = useState<AnswerState>({ status: "idle" });
   const [tab, setTab] = useState<"ask" | "evals" | "corpus">("ask");
+  const [source, setSource] = useState<"demo" | "mine">(() => (loadDocs().length ? "mine" : "demo"));
+  const [myDocs, setMyDocs] = useState<Doc[]>(() => loadDocs());
+
+  const myChunks = useMemo(() => myDocs.flatMap((d) => chunkMarkdown(d.source, d.text)), [myDocs]);
+  const retriever = useMemo(
+    () => (source === "demo" ? getRetriever() : Retriever.build(myChunks, new HashingEmbedder())),
+    [source, myChunks],
+  );
+  const chunkCount = source === "demo" ? CHUNKS.length : myChunks.length;
+
+  const switchSource = (s: "demo" | "mine") => {
+    setSource(s);
+    setAnswer({ status: "idle" });
+    setQuery(s === "demo" ? EXAMPLES[0]! : "");
+    setTab(s === "mine" && !myDocs.length ? "corpus" : "ask");
+  };
 
   useEffect(() => {
     let live = true;
+    if (!query.trim() || chunkCount === 0) {
+      setHits([]);
+      return;
+    }
     const t = performance.now();
-    void getRetriever()
+    void retriever
       .then((r) => r.search(query, 4, mode))
       .then((h) => {
         if (!live) return;
@@ -43,7 +66,7 @@ export function App() {
     return () => {
       live = false;
     };
-  }, [query, mode]);
+  }, [query, mode, retriever, chunkCount]);
 
   const ask = async () => {
     if (!key.trim()) return;
@@ -68,14 +91,31 @@ export function App() {
         <div className="brand">📎 Grounded</div>
         <h1>Cited answers over your docs</h1>
         <p className="lead">
-          Hybrid retrieval (BM25 + embeddings, fused with RRF) runs <strong>entirely in your browser</strong> over a small
-          documentation set for a fictional notes app, “Nimbus”. Add a free OpenRouter key to get answers whose every claim
-          points back to a source — and see the retrieval evals that keep it honest.
+          Hybrid retrieval (BM25 + embeddings, fused with RRF) runs <strong>entirely in your browser</strong> — over a demo
+          documentation set for a fictional notes app, “Nimbus”, or over <strong>your own Markdown and text files</strong>, which
+          never leave this browser. Add a free OpenRouter key to get answers whose every claim points back to a source.
         </p>
+        <div className="row">
+          <span className="label">Documents</span>
+          <div className="segmented" role="radiogroup" aria-label="Documents to search">
+            <button role="radio" aria-checked={source === "demo"} className={source === "demo" ? "on" : ""} onClick={() => switchSource("demo")}>
+              Demo docs (Nimbus)
+            </button>
+            <button role="radio" aria-checked={source === "mine"} className={source === "mine" ? "on" : ""} onClick={() => switchSource("mine")}>
+              Your docs ({myDocs.length})
+            </button>
+          </div>
+        </div>
         <nav className="tabs" role="tablist">
-          {(["ask", "evals", "corpus"] as const).map((t) => (
+          {(source === "demo" ? (["ask", "evals", "corpus"] as const) : (["ask", "corpus"] as const)).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-              {t === "ask" ? "Ask" : t === "evals" ? "Retrieval evals" : `Corpus (${CHUNKS.length} chunks)`}
+              {t === "ask"
+                ? "Ask"
+                : t === "evals"
+                  ? "Retrieval evals"
+                  : source === "demo"
+                    ? `Corpus (${CHUNKS.length} chunks)`
+                    : `Your docs (${myChunks.length} chunks)`}
             </button>
           ))}
         </nav>
@@ -90,14 +130,21 @@ export function App() {
             <input
               id="q"
               className="input"
+              placeholder={source === "mine" ? "Ask something your documents answer…" : undefined}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setAnswer({ status: "idle" });
               }}
             />
+            {source === "mine" && myDocs.length === 0 && (
+              <p className="empty">
+                No documents yet. <button className="link" onClick={() => setTab("corpus")}>Add Markdown or text files</button> — they stay in
+                this browser.
+              </p>
+            )}
             <div className="chips">
-              {EXAMPLES.map((ex) => (
+              {(source === "demo" ? EXAMPLES : []).map((ex) => (
                 <button
                   key={ex}
                   className="chip"
@@ -189,8 +236,20 @@ export function App() {
         </main>
       )}
 
-      {tab === "evals" && <Evals />}
-      {tab === "corpus" && <Corpus />}
+      {tab === "evals" && source === "demo" && <Evals />}
+      {tab === "corpus" && source === "demo" && <Corpus />}
+      {tab === "corpus" && source === "mine" && (
+        <MyDocs
+          docs={myDocs}
+          chunks={(name) => myChunks.filter((c) => c.source === name).length}
+          onChange={(docs) => {
+            setMyDocs(docs);
+            setAnswer({ status: "idle" });
+            return saveDocs(docs);
+          }}
+          onAsk={() => setTab("ask")}
+        />
+      )}
 
       <footer className="foot">
         <a href="https://github.com/forjoa/grounded">Source on GitHub</a> · TypeScript, no backend · Same library powers the CLI, which uses
@@ -329,6 +388,157 @@ function Corpus() {
           <pre className="doc">{d.text}</pre>
         </details>
       ))}
+    </main>
+  );
+}
+
+function MyDocs({
+  docs,
+  chunks,
+  onChange,
+  onAsk,
+}: {
+  docs: Doc[];
+  chunks: (name: string) => number;
+  onChange: (docs: Doc[]) => boolean;
+  onAsk: () => void;
+}) {
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pasteName, setPasteName] = useState("");
+  const [pasteText, setPasteText] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const add = (incoming: Doc[], rejected: string[] = []) => {
+    const { docs: next, skipped } = mergeDocs(docs, incoming);
+    const stored = onChange(next);
+    const parts: string[] = [];
+    const added = incoming.length - skipped.length;
+    if (added) parts.push(`Added ${added} document${added === 1 ? "" : "s"}.`);
+    if (rejected.length) parts.push(`Not a text format: ${rejected.join(", ")} (use ${ACCEPTED.join(", ")}).`);
+    if (skipped.length) parts.push(`Skipped (empty or over the ${(MAX_TOTAL_CHARS / 1e6).toFixed(0)} MB limit): ${skipped.join(", ")}.`);
+    if (!stored) parts.push("This browser would not store them, so they will be gone after a reload.");
+    setNotice(parts.join(" "));
+  };
+
+  const addFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const { docs: read, rejected } = await readFiles(Array.from(files));
+    add(read, rejected);
+  };
+
+  const used = totalChars(docs);
+
+  return (
+    <main className="card wide">
+      <h2>Your documents</h2>
+      <p className="muted">
+        Markdown is split on headings, so citations point to a section; plain text is split by paragraphs. Everything is indexed and
+        searched in this browser. Only the top passages for a question are sent to OpenRouter, and only when you ask for an answer.
+      </p>
+      <div
+        className={`drop ${dragging ? "on" : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          void addFiles(e.dataTransfer.files);
+        }}
+      >
+        <p>Drop .md or .txt files here</p>
+        <button className="primary inline" onClick={() => fileInput.current?.click()}>
+          Choose files
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          accept={ACCEPTED.join(",")}
+          hidden
+          aria-label="Choose documents"
+          onChange={(e) => {
+            void addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      <details className="paste">
+        <summary>…or paste text</summary>
+        <label className="label" htmlFor="paste-name">
+          Name
+        </label>
+        <input id="paste-name" className="input" placeholder="team-handbook" value={pasteName} onChange={(e) => setPasteName(e.target.value)} />
+        <label className="label" htmlFor="paste-text">
+          Text (Markdown headings become citation titles)
+        </label>
+        <textarea id="paste-text" className="input area" rows={8} value={pasteText} onChange={(e) => setPasteText(e.target.value)} />
+        <button
+          className="primary inline"
+          disabled={!pasteText.trim()}
+          onClick={() => {
+            add([{ source: uniqueName(pasteName || "pasted", docs), text: pasteText }]);
+            setPasteText("");
+            setPasteName("");
+          }}
+        >
+          Add document
+        </button>
+      </details>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {docs.length > 0 && (
+        <>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Document</th>
+                <th>Chunks</th>
+                <th>Size</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {docs.map((d) => (
+                <tr key={d.source}>
+                  <td>{d.source}</td>
+                  <td>{chunks(d.source)}</td>
+                  <td>{(d.text.length / 1000).toFixed(1)}k chars</td>
+                  <td>
+                    <button className="link" aria-label={`Remove ${d.source}`} onClick={() => onChange(docs.filter((x) => x.source !== d.source))}>
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="row">
+            <button className="primary inline" onClick={onAsk}>
+              Ask your documents →
+            </button>
+            <span className="muted small">
+              {(used / 1000).toFixed(0)}k of {(MAX_TOTAL_CHARS / 1000).toFixed(0)}k characters ·{" "}
+              <button
+                className="link"
+                onClick={() => {
+                  if (confirm("Remove all your documents from this browser?")) onChange([]);
+                }}
+              >
+                Remove all
+              </button>
+            </span>
+          </div>
+        </>
+      )}
     </main>
   );
 }

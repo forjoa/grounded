@@ -11,6 +11,10 @@ a retrieval change actually helped.
 (no backend); paste a free [OpenRouter](https://openrouter.ai/keys) key to get cited answers from free models. The web app
 lives in [`web/`](web) and imports this library directly.
 
+**Use it on your own docs:** switch to *Your docs* and drop in Markdown or text files (or paste text). They are chunked,
+indexed and searched in your browser and kept in its local storage; only the top passages for a question go to the model,
+and only when you ask for an answer.
+
 **Two ways to cite:** with Claude, sources go in as `search_result` blocks and citations come back natively
 (`src/answer.ts`). With any other chat model, sources are numbered in the prompt and the `[n]` markers are validated
 against what was retrieved: citations to sources that were never given are dropped and uncited answers are flagged
